@@ -19,32 +19,34 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ---------------------------------------------------------------- konstanta
-W, H = 720, 1280
+W, H = 1080, 1920
 FPS = 24
 SHOT_LEN = 6.0
 N_SHOTS = 8
 DURATION = SHOT_LEN * N_SHOTS          # 48 detik
 FADE = 0.5                              # crossfade antar-shot (detik)
 SEED = 19860707
-BG_W, BG_H = 900, 1600                  # kanvas latar lebih besar untuk gerak kamera
+BG_W, BG_H = 1350, 2400                 # kanvas latar lebih besar untuk gerak kamera
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT_MP4 = os.path.join(ROOT, "video.mp4")
 TMP_WAV = os.path.join(ROOT, "_astral_audio.wav")
 
 rng_global = np.random.default_rng(SEED)
 
-# palet 80s New Age: violet dalam, magenta, cyan, emas, chrome perak-biru
-DEEP = (16, 8, 44)
-VIOLET = (62, 24, 120)
-MAGENTA = (196, 52, 168)
-PINK = (255, 110, 199)
-CYAN = (64, 224, 255)
-ICE = (190, 240, 255)
-GOLD = (255, 199, 84)
-AMBER = (255, 176, 66)
-TEAL = (18, 122, 128)
-INDIGO = (38, 28, 96)
-ORANGE = (255, 122, 40)
+# palet 80s New Age elektrik: violet terang, magenta neon, cyan listrik,
+# emas hangat, chrome perak-biru. Sengaja jauh lebih cerah dari v2 supaya
+# sheet tetap menyala di ukuran thumbnail 248px dan tidak terasa muddy.
+DEEP = (26, 10, 68)
+VIOLET = (96, 36, 168)
+MAGENTA = (236, 64, 208)
+PINK = (255, 128, 224)
+CYAN = (84, 238, 255)
+ICE = (205, 248, 255)
+GOLD = (255, 210, 92)
+AMBER = (255, 188, 72)
+TEAL = (24, 164, 174)
+INDIGO = (56, 40, 138)
+ORANGE = (255, 142, 52)
 CHROME_HI = (240, 248, 255)
 CHROME_MID = (150, 180, 220)
 CHROME_LO = (70, 90, 140)
@@ -105,14 +107,18 @@ def nebula(w, h, seed, palette, core_xy=(0.5, 0.35), core_r=0.55, bright=1.0):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     cx, cy = core_xy[0] * w, core_xy[1] * h
     d = np.sqrt(((xx - cx) / (core_r * w)) ** 2 + ((yy - cy) / (core_r * h)) ** 2)
-    glow = np.clip(1.0 - d, 0, 1) ** 2.0
+    glow = np.clip(1.0 - d, 0, 1) ** 1.7
     core_col = np.array(ICE, dtype=np.float32)
-    rgb += glow[..., None] * core_col * 0.78 * bright
-    # semburat magenta airbrush di inti supaya nebula tidak pucat
-    rgb += (glow[..., None] ** 2) * np.array((255, 130, 215), dtype=np.float32) * 0.30 * bright
-    # vignette bawaan latar: tepi lebih gelap supaya subjek tengah menonjol
-    edge = np.clip(1.15 - np.sqrt(((xx / w - 0.5) * 1.5) ** 2 +
-                                  ((yy / h - 0.5) * 1.25) ** 2), 0.35, 1.0)
+    rgb += glow[..., None] * core_col * 1.05 * bright
+    # semburat magenta + cyan airbrush di inti: nebula elektrik, bukan cokelat
+    rgb += (glow[..., None] ** 2) * np.array((255, 120, 230), dtype=np.float32) * 0.42 * bright
+    rgb += (glow[..., None] ** 3) * np.array((120, 240, 255), dtype=np.float32) * 0.30 * bright
+    # pita cahaya diagonal lembut khas poster New Age 80-an
+    band = np.clip(1.0 - np.abs((xx / w) * 0.7 + (yy / h) * 0.55 - 0.62) * 2.6, 0, 1) ** 2
+    rgb += band[..., None] * np.array((255, 170, 240), dtype=np.float32) * 0.16 * bright
+    # vignette latar sangat ringan: tepi tetap terang supaya tidak ada frame gelap
+    edge = np.clip(1.22 - np.sqrt(((xx / w - 0.5) * 1.5) ** 2 +
+                                  ((yy / h - 0.5) * 1.25) ** 2), 0.58, 1.0)
     rgb *= edge[..., None]
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA")
 
@@ -308,6 +314,24 @@ def draw_wanderer(img, cx, base_y, height, facing="front", arm="hold",
     bx, by = P(0, 58)
     d.rectangle([bx - 3 * u, by - 2 * u, bx + 3 * u, by + 2 * u],
                 fill=GOLD + (255,), outline=OUT, width=1)
+    # permata dada besar + rantai emas: titik fokus kedua sesudah mata,
+    # membuat siluet dada terbaca jelas di thumbnail. Hanya tampak depan;
+    # dari belakang yang terlihat cukup bordir bintang di bawah.
+    if not back:
+        gx3, gy3 = P(0, 46)
+        d.arc([ox - 7 * u, oy + 38 * u, ox + 7 * u, oy + 52 * u], start=25, end=155,
+              fill=GOLD + (255,), width=max(1, int(1.1 * u)))
+        _poly(d, [(gx3, gy3 - 4.6 * u), (gx3 + 3.4 * u, gy3), (gx3, gy3 + 4.6 * u), (gx3 - 3.4 * u, gy3)],
+              fill=(255, 120, 220, 255), outline=(255, 240, 252, 255), width=2)
+        _poly(d, [(gx3, gy3 - 4.6 * u), (gx3 + 1.7 * u, gy3 - 0.6 * u), (gx3, gy3 + 1.2 * u),
+                  (gx3 - 1.7 * u, gy3 - 0.6 * u)], fill=(255, 235, 250, 255))
+    # bordir bintang emas di jubah bawah: pola kecil berulang khas kostum seri
+    for (ex2, ey2) in [(-9, 72), (0, 78), (9, 72), (-5, 84), (5, 84)]:
+        sx2, sy2 = P(ex2, ey2)
+        sr2 = 1.7 * u
+        d.line([(sx2 - sr2, sy2), (sx2 + sr2, sy2)], fill=(255, 226, 150, 230), width=max(1, int(0.8 * u)))
+        d.line([(sx2, sy2 - sr2), (sx2, sy2 + sr2)], fill=(255, 226, 150, 230), width=max(1, int(0.8 * u)))
+        d.ellipse([sx2 - 0.6 * u, sy2 - 0.6 * u, sx2 + 0.6 * u, sy2 + 0.6 * u], fill=(255, 244, 200, 255))
     # rim light magenta di tepi kiri, cyan di kanan (airbrush 80s)
     d.line([P(-13, 34), P(-19, 92)], fill=PINK + (220,), width=max(2, int(1.6 * u)))
     d.line([P(13, 34), P(19, 92)], fill=CYAN + (220,), width=max(2, int(1.6 * u)))
@@ -381,18 +405,23 @@ def draw_wanderer(img, cx, base_y, height, facing="front", arm="hold",
         d.arc([fx0, fy0, fx1, fy1], start=200, end=340, fill=GOLD + (255,),
               width=max(2, int(2 * u)))
         blink = 0.25 if (phase % 1.0) > 0.96 else 1.0
-        for ex in (-4.2, 4.2):
+        for ex in (-4.4, 4.4):
             exx, eyy = P(ex, 20)
-            er = 2.05 * u
-            # glow mata amber yang halus: halo kecil tembus cahaya saja,
-            # supaya mata tetap titik amber bercahaya, bukan cakram besar
-            for gr, ga in [(3.1, 34), (2.5, 58)]:
+            er = 2.7 * u
+            # mata amber lebih besar dan menyala: dua titik cahaya adalah
+            # ciri paling terbaca dari maskot ini di ukuran sheet kecil
+            for gr, ga in [(4.6, 30), (3.7, 62), (3.1, 95)]:
                 d.ellipse([exx - gr * u, eyy - gr * u * blink, exx + gr * u, eyy + gr * u * blink],
-                          fill=(255, 176, 66, ga))
+                          fill=(255, 186, 74, ga))
             d.ellipse([exx - er, eyy - er * blink, exx + er, eyy + er * blink],
-                      fill=(255, 214, 120, 255))
-            d.ellipse([exx - er * 0.45, eyy - er * 0.45 * blink,
-                       exx + er * 0.45, eyy + er * 0.45 * blink], fill=(255, 244, 200, 255))
+                      fill=(255, 222, 130, 255), outline=(150, 92, 16, 255), width=max(1, int(0.6 * u)))
+            d.ellipse([exx - er * 0.5, eyy - er * 0.5 * blink,
+                       exx + er * 0.5, eyy + er * 0.5 * blink], fill=(255, 250, 215, 255))
+            # kilau bintang kecil di mata kanan atas
+            if ex > 0 and blink == 1.0:
+                sp2 = 1.5 * u
+                d.line([(exx - sp2, eyy - er * 0.9), (exx + sp2, eyy - er * 0.9)],
+                       fill=(255, 255, 255, 255), width=max(1, int(0.7 * u)))
     else:
         d.arc([ox - 10 * u, oy + 6 * u, ox + 10 * u, oy + 30 * u], start=200, end=340,
               fill=GOLD + (255,), width=max(2, int(2 * u)))
@@ -401,6 +430,15 @@ def draw_wanderer(img, cx, base_y, height, facing="front", arm="hold",
     gx, gy = P(0, 6.5)
     _poly(d, [(gx, gy - 2.4 * u), (gx + 1.7 * u, gy), (gx, gy + 2.4 * u), (gx - 1.7 * u, gy)],
           fill=CYAN + (255,), outline=(230, 255, 255, 255), width=1)
+    # jimat bintang menggantung di sisi hood: detail kecil yang membuat
+    # siluet kepala tidak generik dan ikut berayun mengikuti fase gerak
+    for side in (-1, 1):
+        chx, chy = P(side * 15.5, 26 + math.sin(phase * 2 * math.pi + side) * 1.2)
+        d.line([P(side * 14, 16), (chx, chy)], fill=GOLD + (230,), width=max(1, int(0.8 * u)))
+        cr2 = 2.0 * u
+        d.line([(chx - cr2, chy), (chx + cr2, chy)], fill=(255, 226, 150, 255), width=max(1, int(1.0 * u)))
+        d.line([(chx, chy - cr2), (chx, chy + cr2)], fill=(255, 226, 150, 255), width=max(1, int(1.0 * u)))
+        d.ellipse([chx - 0.8 * u, chy - 0.8 * u, chx + 0.8 * u, chy + 0.8 * u], fill=CYAN + (255,))
 
     if tilt:
         lay = lay.rotate(tilt, resample=Image.BICUBIC, expand=True)
@@ -410,6 +448,84 @@ def draw_wanderer(img, cx, base_y, height, facing="front", arm="hold",
         gx2 = cx + 26 * u * (1 if not tilt else 1)
         gy2 = base_y - h * 1.06 + oy + 24 * u
         paste_glow(img, gx2, gy2, int(26 * u), CYAN, alpha=int(120 * staff_glow))
+
+
+def draw_companion(img, cx, cy, size, phase=0.0, flip=False):
+    """Paus bintang kecil pendamping pengembara: badan cyan-violet bergradasi,
+    perut berbintang, tanduk kristal, sirip cahaya, ekor berkilau.
+
+    Makhluk orisinal ini muncul berulang di beberapa shot supaya seri ini
+    punya karakter kedua yang memorable, bukan hanya satu mage generik.
+    """
+    s = float(size)
+    bob = math.sin(phase * 2 * math.pi) * s * 0.06
+    cy = cy + bob
+    lay = Image.new("RGBA", (int(s * 3.4), int(s * 2.6)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    c = (s * 1.7, s * 1.3)
+    f = -1 if flip else 1
+    # sirip punggung cahaya besar
+    d.polygon([(c[0] - f * s * 0.25, c[1] - s * 0.42),
+               (c[0] - f * s * 0.05, c[1] - s * 1.05),
+               (c[0] + f * s * 0.35, c[1] - s * 0.38)],
+              fill=(120, 255, 225, 165))
+    # ekor bercabang berkilau
+    tx = c[0] - f * s * 1.05
+    d.polygon([(tx, c[1]), (tx - f * s * 0.55, c[1] - s * 0.42),
+               (tx - f * s * 0.38, c[1] - s * 0.02), (tx - f * s * 0.55, c[1] + s * 0.40)],
+              fill=(150, 220, 255, 235))
+    # badan: elips berlapis cyan elektrik ke violet jenuh, garis luar tebal
+    # supaya terbaca sebagai paus bintang, bukan ikan pucat, di thumbnail
+    d.ellipse([c[0] - s * 1.15, c[1] - s * 0.52, c[0] + s * 1.05, c[1] + s * 0.52],
+              fill=(58, 186, 252, 255))
+    d.ellipse([c[0] - s * 1.15, c[1] - s * 0.52, c[0] + s * 1.05, c[1] + s * 0.10],
+              fill=(132, 128, 255, 215))
+    d.ellipse([c[0] - s * 1.15, c[1] - s * 0.52, c[0] + s * 1.05, c[1] + s * 0.52],
+              outline=(240, 252, 255, 255), width=max(3, int(s * 0.07)))
+    # perut terang berbintang
+    d.ellipse([c[0] - s * 0.85, c[1] + s * 0.08, c[0] + s * 0.80, c[1] + s * 0.50],
+              fill=(235, 250, 255, 245))
+    rng_c = np.random.default_rng(4242)
+    for _ in range(9):
+        px = c[0] + rng_c.uniform(-0.7, 0.7) * s
+        py = c[1] + rng_c.uniform(0.14, 0.42) * s
+        pr = rng_c.uniform(0.03, 0.07) * s
+        d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=(255, 210, 92, 255))
+    # sirip dada magenta
+    d.polygon([(c[0] + f * s * 0.30, c[1] + s * 0.25),
+               (c[0] + f * s * 0.05, c[1] + s * 0.85),
+               (c[0] + f * s * 0.62, c[1] + s * 0.55)],
+              fill=(255, 140, 225, 220))
+    # kepala + moncong membulat
+    hx = c[0] + f * s * 0.82
+    d.ellipse([hx - s * 0.42, c[1] - s * 0.40, hx + s * 0.46, c[1] + s * 0.38],
+              fill=(175, 235, 255, 255), outline=(255, 255, 255, 255), width=max(2, int(s * 0.04)))
+    # tanduk kristal di dahi
+    _poly(d, [(hx - f * s * 0.05, c[1] - s * 0.34), (hx + f * s * 0.28, c[1] - s * 0.92),
+              (hx + f * s * 0.22, c[1] - s * 0.26)],
+          fill=CYAN + (255,), outline=(255, 255, 255, 255), width=2)
+    # mata besar ramah + pipi pink
+    ex = hx + f * s * 0.16
+    ey = c[1] - s * 0.06
+    er = s * 0.17
+    d.ellipse([ex - er * 1.25, ey - er * 1.25, ex + er * 1.25, ey + er * 1.25],
+              fill=(255, 210, 92, 120))
+    d.ellipse([ex - er, ey - er, ex + er, ey + er], fill=(26, 12, 64, 255))
+    d.ellipse([ex - er * 0.4, ey - er * 0.55, ex + er * 0.25, ey + er * 0.1],
+              fill=(255, 255, 255, 255))
+    d.ellipse([hx + f * s * 0.30 - s * 0.10, c[1] + s * 0.12,
+               hx + f * s * 0.30 + s * 0.10, c[1] + s * 0.28], fill=(255, 150, 215, 190))
+    # semprotan bintang dari lubang napas
+    for k in range(5):
+        a = -math.pi / 2 + (k - 2) * 0.35 + math.sin(phase * 6 + k) * 0.08
+        rr = s * (0.55 + 0.12 * k)
+        px = hx + math.cos(a) * rr * 0.6
+        py = c[1] - s * 0.42 + math.sin(a) * rr
+        pr = s * 0.05
+        d.line([(px - pr, py), (px + pr, py)], fill=(255, 240, 190, 255), width=max(1, int(s * 0.03)))
+        d.line([(px, py - pr), (px, py + pr)], fill=(255, 240, 190, 255), width=max(1, int(s * 0.03)))
+    img.alpha_composite(lay, (int(cx - lay.size[0] / 2), int(cy - lay.size[1] / 2)))
+    paste_glow(img, cx, cy, int(s * 1.5), CYAN, alpha=70)
 
 
 def draw_crystal(img, cx, cy, size, angle=0.0, hue=CYAN, alpha=255):
@@ -502,7 +618,7 @@ class Particles:
         self.y = rng.random(n) * area[1]
         self.vx = rng.uniform(-6, 6, n)
         self.vy = rng.uniform(-speed[1], -speed[0], n)
-        self.r = rng.uniform(1.2, 3.4, n)
+        self.r = rng.uniform(1.8, 5.2, n)
         self.col = [colors[i] for i in rng.integers(0, len(colors), n)]
         self.tw = rng.uniform(0, 6.28, n)
         self.area = area
@@ -537,46 +653,60 @@ def camera_frame(bg, zoom0, zoom1, pan_x, pan_y, t01):
 
 
 # ---------------------------------------------------------------- shot-shot
-PAL_MAGENTA = [(0.0, (10, 4, 36)), (0.35, (52, 16, 110)), (0.58, (140, 40, 160)),
-               (0.76, (230, 90, 190)), (0.9, (120, 200, 255)), (1.0, (255, 240, 220))]
-PAL_CYAN = [(0.0, (6, 6, 34)), (0.35, (24, 30, 110)), (0.58, (40, 110, 190)),
-            (0.76, (90, 220, 240)), (0.9, (190, 160, 255)), (1.0, (255, 250, 230))]
-PAL_GOLD = [(0.0, (14, 6, 40)), (0.35, (70, 26, 120)), (0.58, (170, 70, 150)),
-            (0.76, (250, 160, 110)), (0.9, (255, 220, 150)), (1.0, (255, 250, 235))]
+PAL_MAGENTA = [(0.0, (20, 6, 58)), (0.32, (74, 22, 156)), (0.55, (172, 42, 212)),
+               (0.72, (255, 96, 220)), (0.86, (126, 228, 255)), (1.0, (255, 250, 236))]
+PAL_CYAN = [(0.0, (12, 8, 56)), (0.32, (32, 42, 156)), (0.55, (52, 146, 240)),
+            (0.72, (112, 242, 255)), (0.86, (220, 174, 255)), (1.0, (255, 252, 242))]
+PAL_GOLD = [(0.0, (22, 8, 62)), (0.32, (94, 32, 166)), (0.55, (212, 74, 212)),
+            (0.72, (255, 156, 196)), (0.86, (255, 224, 152)), (1.0, (255, 252, 242))]
 
 
 def shot1_bg():
-    img = nebula(BG_W, BG_H, SEED + 1, PAL_MAGENTA, core_xy=(0.5, 0.30))
-    add_stars(img, SEED + 11, 320)
-    # planet dinaikkan dan sedikit dikecilkan supaya cincinnya tidak
-    # bertabrakan dengan lingkaran sigil halo di belakang hood
-    draw_planet(img, BG_W * 0.5, BG_H * 0.215, 185)
-    draw_monolith(img, BG_W * 0.14, BG_H * 0.42, 74, 300, tilt=6)
-    draw_monolith(img, BG_W * 0.87, BG_H * 0.36, 58, 230, tilt=-8)
-    draw_monolith(img, BG_W * 0.78, BG_H * 0.58, 40, 150, tilt=4)
-    # tanah kristal gelap di bawah
+    img = nebula(BG_W, BG_H, SEED + 1, PAL_MAGENTA, core_xy=(0.5, 0.34), bright=1.15)
+    add_stars(img, SEED + 11, 420)
+    # planet chrome besar sebagai backdrop hero shot: cincinnya melingkari
+    # area judul dan hood, jadi still pertama langsung ikonik
+    draw_planet(img, BG_W * 0.5, BG_H * 0.25, 285)
+    draw_monolith(img, BG_W * 0.07, BG_H * 0.52, 95, 420, tilt=6)
+    draw_monolith(img, BG_W * 0.94, BG_H * 0.46, 80, 330, tilt=-8)
+    draw_monolith(img, BG_W * 0.84, BG_H * 0.66, 54, 210, tilt=4)
+    # tanah kristal bercahaya + grid synthwave di bawah karakter
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon([(0, BG_H * 0.86), (BG_W * 0.3, BG_H * 0.80), (BG_W * 0.62, BG_H * 0.845),
-               (BG_W, BG_H * 0.80), (BG_W, BG_H), (0, BG_H)], fill=(14, 8, 44, 255))
-    d.line([(0, BG_H * 0.86), (BG_W * 0.3, BG_H * 0.80), (BG_W * 0.62, BG_H * 0.845),
-            (BG_W, BG_H * 0.80)], fill=CYAN + (160,), width=3)
+    d.polygon([(0, BG_H * 0.88), (BG_W * 0.3, BG_H * 0.82), (BG_W * 0.62, BG_H * 0.865),
+               (BG_W, BG_H * 0.82), (BG_W, BG_H), (0, BG_H)], fill=(30, 16, 80, 255))
+    d.line([(0, BG_H * 0.88), (BG_W * 0.3, BG_H * 0.82), (BG_W * 0.62, BG_H * 0.865),
+            (BG_W, BG_H * 0.82)], fill=CYAN + (230,), width=5)
+    for i in range(1, 6):
+        y = BG_H * (0.88 + i * 0.022)
+        d.line([(0, y), (BG_W, y)], fill=(255, 110, 220, 90), width=3)
+    rng_g = np.random.default_rng(SEED + 31)
+    for _ in range(60):
+        gx = rng_g.random() * BG_W
+        gy = BG_H * (0.84 + rng_g.random() * 0.15)
+        gr = rng_g.uniform(2, 5)
+        d.ellipse([gx - gr, gy - gr, gx + gr, gy + gr], fill=(190, 245, 255, 200))
     return img
 
 
 def shot1(t, bg, parts):
-    f = camera_frame(bg, 1.06, 1.16, -14, 10, t / SHOT_LEN)
-    # halo sigil emas di belakang hood: pusat diturunkan ke garis mata
-    # karakter dan radius dirapikan agar bersih dari cincin planet
-    paste_sigil(f, W * 0.5, H * 0.435, 205, GOLD, angle=t * 7, alpha=255, rings=3)
-    paste_glow(f, W * 0.5, H * 0.435, 240, GOLD, alpha=85)
-    paste_glow(f, W * 0.5, H * 0.435, 120, (255, 240, 200), alpha=55)
-    draw_wanderer(f, W * 0.5, H * 0.94, 640, arm="hold", phase=t / SHOT_LEN, staff_glow=1.0)
+    f = camera_frame(bg, 1.05, 1.13, -18, 12, t / SHOT_LEN)
+    # halo sigil emas besar di belakang hood, sejajar garis mata karakter raksasa
+    paste_sigil(f, W * 0.5, H * 0.47, 330, GOLD, angle=t * 7, alpha=255, rings=3)
+    paste_glow(f, W * 0.5, H * 0.47, 360, GOLD, alpha=95)
+    paste_glow(f, W * 0.5, H * 0.47, 180, (255, 242, 205), alpha=60)
+    # karakter hero: mengisi lebih dari separuh tinggi frame
+    draw_wanderer(f, W * 0.47, H * 0.985, 1220, arm="hold", phase=t / SHOT_LEN, staff_glow=1.2)
+    # paus bintang pendamping besar di kiri, di bawah subjudul dan jauh dari
+    # kristal tongkat di kanan supaya titik fokus tidak bertabrakan/terpotong
+    draw_companion(f, W * 0.26, H * 0.31, 145, phase=t / SHOT_LEN)
     parts.draw(f, t)
+    # judul seri terbaca sejak still pertama
+    title_text(f, t, y_top=30, fade_start=0.15)
     return f
 
 
 def shot2_bg():
-    img = nebula(BG_W, BG_H, SEED + 2, PAL_CYAN, core_xy=(0.5, 0.30))
+    img = nebula(BG_W, BG_H, SEED + 2, PAL_CYAN, core_xy=(0.5, 0.28), core_r=0.42, bright=0.92)
     add_stars(img, SEED + 12, 300)
     d = ImageDraw.Draw(img, "RGBA")
     horizon = BG_H * 0.52
@@ -589,13 +719,13 @@ def shot2_bg():
         d.point((x, y), fill=(200, 235, 255, b))
     # grid horizon neon 80s
     for i in range(1, 9):
-        y = horizon + (i ** 1.7) * 9
-        d.line([(0, y), (BG_W, y)], fill=(255, 80, 200, 70), width=2)
+        y = horizon + (i ** 1.7) * 13
+        d.line([(0, y), (BG_W, y)], fill=(255, 90, 210, 105), width=3)
     vx = BG_W * 0.5
     for i in range(-8, 9):
-        d.line([(vx + i * 14, horizon), (vx + i * 130, BG_H)], fill=(255, 80, 200, 60), width=2)
-    # causeway chrome reflektif
-    cw_top, cw_bot = 60, 330
+        d.line([(vx + i * 21, horizon), (vx + i * 195, BG_H)], fill=(255, 90, 210, 90), width=3)
+    # causeway chrome reflektif, dilebarkan mengikuti kanvas 1350px
+    cw_top, cw_bot = 92, 505
     d.polygon([(vx - cw_top, horizon), (vx + cw_top, horizon),
                (vx + cw_bot, BG_H), (vx - cw_bot, BG_H)], fill=(120, 150, 200, 255))
     for i in range(14):
@@ -606,22 +736,28 @@ def shot2_bg():
     d.line([(vx - cw_top, horizon), (vx - cw_bot, BG_H)], fill=CYAN + (255,), width=4)
     d.line([(vx + cw_top, horizon), (vx + cw_bot, BG_H)], fill=PINK + (255,), width=4)
     d.line([(vx, horizon), (vx, BG_H)], fill=(255, 255, 255, 120), width=3)
-    # gerbang kristal di ujung: kristal lebih besar, glow diturunkan
+    # gerbang kristal di ujung: kristal besar, glow diturunkan
     # supaya fasetnya tetap terbaca sebagai gerbang, bukan gumpalan cahaya
-    draw_crystal(img, vx - 115, horizon - 70, 115, angle=-8)
-    draw_crystal(img, vx + 115, horizon - 70, 115, angle=8)
-    draw_crystal(img, vx, horizon - 175, 70, angle=0, hue=(255, 190, 240))
-    paste_glow(img, vx, horizon - 100, 160, CYAN, alpha=50)
-    draw_planet(img, BG_W * 0.16, BG_H * 0.16, 70, ring=True)
+    draw_crystal(img, vx - 175, horizon - 105, 175, angle=-8)
+    draw_crystal(img, vx + 175, horizon - 105, 175, angle=8)
+    draw_crystal(img, vx, horizon - 265, 108, angle=0, hue=(255, 190, 240))
+    paste_glow(img, vx, horizon - 150, 240, CYAN, alpha=55)
+    draw_planet(img, BG_W * 0.16, BG_H * 0.16, 108, ring=True)
+    draw_planet(img, BG_W * 0.86, BG_H * 0.22, 66, ring=False)
     return img
 
 
 def shot2(t, bg, parts):
-    f = camera_frame(bg, 1.05, 1.22, 0, 26, t / SHOT_LEN)
-    # pengembara berjalan menjauh di causeway, membesar perlahan (kamera maju)
-    s = 0.62 + 0.30 * (t / SHOT_LEN)
-    draw_wanderer(f, W * 0.5, H * (0.66 + 0.16 * (t / SHOT_LEN)), 520 * s,
-                  arm="hold", phase=t * 0.9, back=True, staff_glow=0.8)
+    f = camera_frame(bg, 1.05, 1.20, 0, 34, t / SHOT_LEN)
+    # pengembara berjalan di causeway membelakangi kamera, jauh lebih besar
+    # dari v2 supaya siluetnya tetap dominan meski shot perjalanan
+    s = 0.86 + 0.30 * (t / SHOT_LEN)
+    draw_wanderer(f, W * 0.5, H * (0.72 + 0.20 * (t / SHOT_LEN)), 860 * s,
+                  arm="hold", phase=t * 0.9, back=True, staff_glow=1.0)
+    # pendamping terbang besar di kiri atas mengikuti perjalanan,
+    # tidak menempel di bahu/syal karakter
+    draw_companion(f, W * 0.24, H * (0.33 + 0.08 * (t / SHOT_LEN)), 135,
+                   phase=t / SHOT_LEN + 0.3)
     parts.draw(f, t)
     return f
 
@@ -633,25 +769,31 @@ def shot3_bg():
 
 
 def shot3(t, bg, parts):
-    f = camera_frame(bg, 1.08, 1.18, 12, -8, t / SHOT_LEN)
-    cx, cy = W * 0.62, H * 0.40
+    f = camera_frame(bg, 1.07, 1.16, 16, -10, t / SHOT_LEN)
+    cx, cy = W * 0.64, H * 0.38
     pulse = 0.5 + 0.5 * math.sin(t * 2.4)
-    # cincin sigil berlapis menyala mengelilingi kristal
-    paste_sigil(f, cx, cy, 215, GOLD, angle=t * 16, alpha=int(190 + 60 * pulse), rings=3)
-    paste_sigil(f, cx, cy, 150, CYAN, angle=-t * 24, alpha=200, rings=2)
-    paste_glow(f, cx, cy, 190, CYAN, alpha=int(80 + 70 * pulse))
-    draw_crystal(f, cx, cy, 120, angle=math.sin(t * 0.8) * 6)
+    # cincin sigil berlapis menyala mengelilingi kristal yang bangkit
+    paste_sigil(f, cx, cy, 325, GOLD, angle=t * 16, alpha=int(195 + 55 * pulse), rings=3)
+    paste_sigil(f, cx, cy, 230, CYAN, angle=-t * 24, alpha=210, rings=2)
+    paste_glow(f, cx, cy, 290, CYAN, alpha=int(90 + 75 * pulse))
+    draw_crystal(f, cx, cy, 185, angle=math.sin(t * 0.8) * 6)
+    # kristal kecil ikut bangkit di sekeliling kristal utama
+    for (ox3, oy3, os3) in [(-300, 190, 62), (290, 230, 54), (-250, -260, 48), (310, -210, 58)]:
+        draw_crystal(f, cx + ox3, cy + oy3 + math.sin(t * 1.3 + ox3) * 10, os3,
+                     angle=math.sin(t + ox3) * 10, hue=(255, 190, 240))
     # percikan bintang dari kristal
     rng = np.random.default_rng(SEED + 33)
     d = ImageDraw.Draw(f, "RGBA")
-    for i in range(26):
+    for i in range(30):
         a = rng.random() * 6.28
-        rr = (t * 60 + rng.random() * 160) % 200
+        rr = (t * 85 + rng.random() * 240) % 300
         x, y = cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.9
-        al = int(230 * (1 - rr / 200))
-        d.ellipse([x - 2.4, y - 2.4, x + 2.4, y + 2.4], fill=(255, 240, 190, al))
-    # pengembara besar di sisi kiri, tangan meraih kristal
-    draw_wanderer(f, W * 0.20, H * 0.97, 700, arm="reach", phase=t / SHOT_LEN, staff_glow=0.7)
+        al = int(235 * (1 - rr / 300))
+        d.ellipse([x - 3.6, y - 3.6, x + 3.6, y + 3.6], fill=(255, 242, 195, al))
+    # pengembara raksasa di sisi kiri, tangan meraih kristal
+    draw_wanderer(f, W * 0.21, H * 0.985, 1080, arm="reach", phase=t / SHOT_LEN, staff_glow=0.9)
+    # pendamping penasaran mendekati kristal dari kanan atas
+    draw_companion(f, W * 0.79, H * 0.17, 122, phase=t / SHOT_LEN + 0.6, flip=True)
     parts.draw(f, t)
     return f
 
@@ -685,18 +827,24 @@ def shot4_bg():
     # platform kristal bawah
     d.polygon([(BG_W * 0.18, BG_H * 0.84), (BG_W * 0.82, BG_H * 0.84),
                (BG_W * 0.7, BG_H * 0.92), (BG_W * 0.3, BG_H * 0.92)], fill=(30, 40, 90, 255))
-    d.line([(BG_W * 0.18, BG_H * 0.84), (BG_W * 0.82, BG_H * 0.84)], fill=CYAN + (220,), width=4)
-    draw_crystal(img, BG_W * 0.2, BG_H * 0.80, 46, angle=-12)
-    draw_crystal(img, BG_W * 0.8, BG_H * 0.80, 46, angle=12)
+    d.line([(BG_W * 0.18, BG_H * 0.84), (BG_W * 0.82, BG_H * 0.84)], fill=CYAN + (220,), width=6)
+    # garis grid bercahaya di permukaan platform supaya tidak terasa balok gelap kosong
+    for i in range(1, 5):
+        yy = BG_H * (0.84 + i * 0.016)
+        xoff = i * 14
+        d.line([(BG_W * 0.18 + xoff, yy), (BG_W * 0.82 - xoff, yy)], fill=(120, 225, 255, 110), width=3)
+    d.ellipse([BG_W * 0.38, BG_H * 0.845, BG_W * 0.62, BG_H * 0.895], outline=GOLD + (170,), width=4)
+    draw_crystal(img, BG_W * 0.2, BG_H * 0.80, 72, angle=-12)
+    draw_crystal(img, BG_W * 0.8, BG_H * 0.80, 72, angle=12)
     return img
 
 
 def shot4(t, bg, parts):
-    f = camera_frame(bg, 1.05, 1.14, 0, -14, t / SHOT_LEN)
-    cx, cy = W * 0.5, H * 0.36
+    f = camera_frame(bg, 1.05, 1.13, 0, -18, t / SHOT_LEN)
+    cx, cy = W * 0.5, H * 0.34
     # oktahedron chrome raksasa berputar perlahan
     ang = t * 0.35
-    rx, ry = 215, 265
+    rx, ry = 335, 410
     top, bot = (cx, cy - ry), (cx, cy + ry)
     left, right = (cx - rx, cy), (cx + rx, cy)
     midx = cx + math.sin(ang) * rx * 0.35
@@ -711,36 +859,40 @@ def shot4(t, bg, parts):
     # kilau bergerak di faset
     gx = cx + math.sin(ang * 1.7) * rx * 0.4
     paste_glow(f, gx, cy - ry * 0.4, 90, (255, 255, 255), alpha=90)
-    paste_glow(f, cx, cy + ry * 0.85, 150, CYAN, alpha=110)
-    paste_sigil(f, cx, cy, 290, GOLD, angle=t * 5, alpha=120, rings=2)
+    paste_glow(f, cx, cy + ry * 0.85, 230, CYAN, alpha=115)
+    paste_sigil(f, cx, cy, 440, GOLD, angle=t * 5, alpha=130, rings=2)
     # pecahan chrome kecil mengorbit oktahedron
     for i in range(10):
         a = t * (0.45 + i * 0.05) + i * 0.63
-        orx, ory = rx + 62 + math.sin(t * 0.9 + i * 1.7) * 16, ry * 0.72 + 40
+        orx, ory = rx + 95 + math.sin(t * 0.9 + i * 1.7) * 24, ry * 0.72 + 60
         x, y = cx + math.cos(a) * orx, cy + math.sin(a) * ory
-        s = 10 + (i % 3) * 6
+        s = 16 + (i % 3) * 9
         _poly(d, [(x, y - s), (x + s * 0.7, y), (x, y + s), (x - s * 0.7, y)],
               fill=CHROME_MID + (255,), outline=(255, 255, 255, 255), width=1)
         d.line([(x, y - s), (x, y + s)], fill=(255, 255, 255, 200), width=1)
-    # pengembara di platform diperbesar supaya siluetnya terbaca di 248px,
-    # tetap terasa kecil di hadapan oktahedron raksasa
-    paste_glow(f, W * 0.5, H * 0.70, 120, CYAN, alpha=55)
-    draw_wanderer(f, W * 0.5, H * 0.85, 330, arm="hold", phase=t / SHOT_LEN, back=True, staff_glow=1.3)
+    # kristal penjaga di kedua sisi platform supaya bagian bawah frame hidup
+    draw_crystal(f, W * 0.13, H * 0.76, 78, angle=-10)
+    draw_crystal(f, W * 0.87, H * 0.76, 78, angle=10, hue=(255, 190, 240))
+    # pengembara besar di platform: tetap terasa kecil di hadapan oktahedron,
+    # tapi siluetnya kini dominan dan terbaca di 248px (v2 terlalu mungil)
+    paste_glow(f, W * 0.5, H * 0.68, 190, CYAN, alpha=60)
+    draw_wanderer(f, W * 0.5, H * 0.90, 780, arm="hold", phase=t / SHOT_LEN, back=True, staff_glow=1.4)
+    draw_companion(f, W * 0.18, H * 0.47, 125, phase=t / SHOT_LEN + 0.2)
     parts.draw(f, t)
     return f
 
 
 def shot5_bg():
-    img = nebula(BG_W, BG_H, SEED + 5, PAL_MAGENTA, core_xy=(0.45, 0.35))
-    add_stars(img, SEED + 15, 300)
-    draw_planet(img, BG_W * 0.82, BG_H * 0.15, 80)
+    img = nebula(BG_W, BG_H, SEED + 5, PAL_MAGENTA, core_xy=(0.58, 0.30), core_r=0.44, bright=0.9)
+    add_stars(img, SEED + 15, 380)
+    draw_planet(img, BG_W * 0.82, BG_H * 0.15, 122)
     # platform kristal tempat pengembara menonton
     d = ImageDraw.Draw(img, "RGBA")
     d.polygon([(0, BG_H * 0.88), (BG_W * 0.42, BG_H * 0.84), (BG_W * 0.36, BG_H),
-               (0, BG_H)], fill=(22, 16, 64, 255))
-    d.line([(0, BG_H * 0.88), (BG_W * 0.42, BG_H * 0.84)], fill=CYAN + (200,), width=3)
-    draw_crystal(img, BG_W * 0.10, BG_H * 0.83, 55, angle=-10)
-    draw_crystal(img, BG_W * 0.34, BG_H * 0.815, 40, angle=14, hue=(255, 190, 240))
+               (0, BG_H)], fill=(34, 22, 88, 255))
+    d.line([(0, BG_H * 0.88), (BG_W * 0.42, BG_H * 0.84)], fill=CYAN + (220,), width=5)
+    draw_crystal(img, BG_W * 0.10, BG_H * 0.83, 84, angle=-10)
+    draw_crystal(img, BG_W * 0.34, BG_H * 0.815, 62, angle=14, hue=(255, 190, 240))
     return img
 
 
@@ -754,73 +906,81 @@ def shot5(t, bg, parts):
     pts = []
     for i in range(n + 1):
         s = i / n
-        x = W * (0.03 + 0.74 * s)
-        y = H * 0.36 + math.sin(s * 4.6 - t * 1.6) * 135 + math.sin(s * 2.0 + t * 0.7) * 45
+        x = W * (0.04 + 0.66 * s)
+        y = H * 0.37 + math.sin(s * 4.6 - t * 1.6) * 185 + math.sin(s * 2.0 + t * 0.7) * 60
         pts.append((x, y, s))
     # sirip cahaya besar berlapis di sepanjang badan: punggung + perut
     for i in range(3, n, 4):
         x, y, s = pts[i]
-        fin = 105 * (1 - abs(s - 0.5)) + 26
-        d.polygon([(x, y - 16), (x - 30, y - fin), (x + 32, y - 10)], fill=(120, 255, 220, 115))
-        d.polygon([(x, y - 16), (x - 14, y - fin * 0.62), (x + 18, y - 10)], fill=(190, 255, 240, 130))
-        d.polygon([(x, y + 16), (x - 24, y + fin * 0.85), (x + 26, y + 10)], fill=(255, 140, 230, 105))
-        d.polygon([(x, y + 16), (x - 10, y + fin * 0.55), (x + 14, y + 10)], fill=(255, 200, 245, 120))
-    # badan: pita jauh lebih tebal bergradasi aurora berlapis (glow, badan, perut terang)
-    cols = [(90, 255, 210), (110, 220, 255), (200, 140, 255), (255, 140, 220)]
+        fin = 160 * (1 - abs(s - 0.5)) + 40
+        d.polygon([(x, y - 24), (x - 46, y - fin), (x + 48, y - 15)], fill=(120, 255, 220, 125))
+        d.polygon([(x, y - 24), (x - 21, y - fin * 0.62), (x + 27, y - 15)], fill=(195, 255, 242, 140))
+        d.polygon([(x, y + 24), (x - 36, y + fin * 0.85), (x + 39, y + 15)], fill=(255, 140, 230, 115))
+        d.polygon([(x, y + 24), (x - 15, y + fin * 0.55), (x + 21, y + 15)], fill=(255, 205, 248, 130))
+    # badan: pita sangat tebal bergradasi aurora berlapis (glow, badan, perut terang)
+    cols = [(96, 255, 214), (116, 226, 255), (205, 145, 255), (255, 145, 224)]
     for i in range(n):
         x1, y1, s1 = pts[i]
         x2, y2, s2 = pts[i + 1]
-        wd = int(80 * (1 - abs(s1 - 0.45) * 0.8) + 16)
+        wd = int(124 * (1 - abs(s1 - 0.45) * 0.8) + 24)
         cidx = min(3, int(s1 * 4))
-        d.line([(x1, y1), (x2, y2)], fill=cols[cidx] + (66,), width=wd + 34)
+        d.line([(x1, y1), (x2, y2)], fill=cols[cidx] + (70,), width=wd + 52)
     for i in range(n):
         x1, y1, s1 = pts[i]
         x2, y2, s2 = pts[i + 1]
-        wd = int(80 * (1 - abs(s1 - 0.45) * 0.8) + 16)
+        wd = int(124 * (1 - abs(s1 - 0.45) * 0.8) + 24)
         cidx = min(3, int(s1 * 4))
-        d.line([(x1, y1), (x2, y2)], fill=cols[cidx] + (232,), width=wd)
+        d.line([(x1, y1), (x2, y2)], fill=cols[cidx] + (238,), width=wd)
+    # bintang-bintang kecil menyala di sepanjang badan ular
+    rng_s = np.random.default_rng(SEED + 45)
+    for i in range(2, n, 3):
+        x, y, s = pts[i]
+        off = rng_s.uniform(-0.32, 0.32) * 90
+        pr = rng_s.uniform(3, 6)
+        d.ellipse([x - pr, y + off - pr, x + pr, y + off + pr], fill=(255, 246, 205, 235))
     # pita sisik: garis melintang sangat lembut memberi volume tanpa kesan bersegmen kasar
     for i in range(2, n, 4):
         x, y, s = pts[i]
-        wd = int(80 * (1 - abs(s - 0.45) * 0.8) + 16)
-        d.line([(x, y - wd * 0.40), (x, y + wd * 0.40)], fill=(255, 255, 255, 34), width=2)
+        wd = int(124 * (1 - abs(s - 0.45) * 0.8) + 24)
+        d.line([(x, y - wd * 0.40), (x, y + wd * 0.40)], fill=(255, 255, 255, 36), width=3)
     for i in range(n):
         x1, y1, s1 = pts[i]
         x2, y2, s2 = pts[i + 1]
-        d.line([(x1, y1 - 14), (x2, y2 - 14)], fill=(255, 255, 255, 185), width=10)
-        d.line([(x1, y1 + 15), (x2, y2 + 15)], fill=(255, 240, 255, 110), width=8)
-    # kepala jauh lebih besar: moncong, tanduk kristal ganda, mata amber terbaca
+        d.line([(x1, y1 - 21), (x2, y2 - 21)], fill=(255, 255, 255, 190), width=15)
+        d.line([(x1, y1 + 23), (x2, y2 + 23)], fill=(255, 242, 255, 115), width=12)
+    # kepala raksasa: moncong, tanduk kristal ganda, mata amber terbaca
     hx, hy, _ = pts[-1]
-    d.ellipse([hx - 58, hy - 42, hx + 66, hy + 42], fill=(170, 242, 255, 245))
-    d.ellipse([hx - 58, hy - 42, hx + 66, hy + 42], outline=(255, 255, 255, 255), width=3)
-    d.ellipse([hx + 22, hy - 8, hx + 68, hy + 30], fill=(205, 250, 255, 245))
-    d.line([(hx + 40, hy + 22), (hx + 62, hy + 18)], fill=(90, 160, 210, 255), width=3)
+    d.ellipse([hx - 88, hy - 64, hx + 100, hy + 64], fill=(176, 244, 255, 248))
+    d.ellipse([hx - 88, hy - 64, hx + 100, hy + 64], outline=(255, 255, 255, 255), width=4)
+    d.ellipse([hx + 34, hy - 12, hx + 104, hy + 46], fill=(208, 250, 255, 248))
+    d.line([(hx + 60, hy + 34), (hx + 95, hy + 28)], fill=(90, 160, 210, 255), width=4)
     # sirip pipi cahaya
-    d.polygon([(hx - 30, hy + 6), (hx - 66, hy + 44), (hx - 16, hy + 30)], fill=(255, 140, 230, 150))
-    d.polygon([(hx - 34, hy - 8), (hx - 70, hy - 30), (hx - 18, hy - 24)], fill=(120, 255, 220, 150))
+    d.polygon([(hx - 46, hy + 9), (hx - 100, hy + 67), (hx - 24, hy + 46)], fill=(255, 140, 230, 160))
+    d.polygon([(hx - 52, hy - 12), (hx - 106, hy - 46), (hx - 27, hy - 37)], fill=(120, 255, 220, 160))
     # tanduk kristal besar berfaset
-    _poly(d, [(hx + 14, hy - 32), (hx + 52, hy - 108), (hx + 38, hy - 24)], fill=CYAN + (255,), outline=(255, 255, 255, 255), width=2)
-    _poly(d, [(hx + 14, hy - 32), (hx + 52, hy - 108), (hx + 30, hy - 30)], fill=(230, 255, 255, 255))
-    _poly(d, [(hx - 18, hy - 32), (hx - 10, hy - 94), (hx + 8, hy - 24)], fill=(255, 190, 240, 255), outline=(255, 255, 255, 255), width=2)
-    _poly(d, [(hx - 18, hy - 32), (hx - 10, hy - 94), (hx - 4, hy - 28)], fill=(255, 240, 252, 255))
+    _poly(d, [(hx + 21, hy - 49), (hx + 80, hy - 164), (hx + 58, hy - 37)], fill=CYAN + (255,), outline=(255, 255, 255, 255), width=3)
+    _poly(d, [(hx + 21, hy - 49), (hx + 80, hy - 164), (hx + 46, hy - 46)], fill=(232, 255, 255, 255))
+    _poly(d, [(hx - 27, hy - 49), (hx - 15, hy - 144), (hx + 12, hy - 37)], fill=(255, 190, 240, 255), outline=(255, 255, 255, 255), width=3)
+    _poly(d, [(hx - 27, hy - 49), (hx - 15, hy - 144), (hx - 6, hy - 43)], fill=(255, 242, 252, 255))
     # mata amber besar dengan glow
-    d.ellipse([hx + 14, hy - 20, hx + 44, hy + 10], fill=(255, 176, 66, 110))
-    d.ellipse([hx + 20, hy - 14, hx + 42, hy + 8], fill=(255, 220, 130, 255))
-    d.ellipse([hx + 27, hy - 7, hx + 37, hy + 3], fill=(40, 20, 60, 255))
-    d.ellipse([hx + 29, hy - 6, hx + 33, hy - 2], fill=(255, 255, 255, 255))
-    paste_glow(f, hx, hy, 140, CYAN, alpha=100)
+    d.ellipse([hx + 21, hy - 30, hx + 67, hy + 15], fill=(255, 182, 70, 115))
+    d.ellipse([hx + 30, hy - 21, hx + 64, hy + 12], fill=(255, 224, 135, 255))
+    d.ellipse([hx + 41, hy - 11, hx + 56, hy + 5], fill=(40, 20, 60, 255))
+    d.ellipse([hx + 44, hy - 9, hx + 50, hy - 3], fill=(255, 255, 255, 255))
+    paste_glow(f, hx, hy, 210, CYAN, alpha=105)
     # ekor bercahaya
     tx, ty, _ = pts[0]
-    paste_glow(f, tx, ty, 60, (120, 255, 210), alpha=100)
-    # pengembara menonton dari platform, diperbesar agar terbaca
-    paste_glow(f, W * 0.24, H * 0.72, 110, (255, 140, 220), alpha=45)
-    draw_wanderer(f, W * 0.24, H * 0.885, 385, arm="hold", phase=t / SHOT_LEN, back=True, staff_glow=1.0)
+    paste_glow(f, tx, ty, 92, (120, 255, 210), alpha=105)
+    # pengembara besar menonton dari platform sambil mengangkat tongkat ke ular
+    paste_glow(f, W * 0.26, H * 0.68, 170, (255, 140, 220), alpha=50)
+    draw_wanderer(f, W * 0.26, H * 0.90, 720, arm="reach", phase=t / SHOT_LEN, back=True, staff_glow=1.3)
+    draw_companion(f, W * 0.58, H * 0.62, 125, phase=t / SHOT_LEN + 0.45)
     parts.draw(f, t)
     return f
 
 
 def shot6_bg():
-    img = nebula(BG_W, BG_H, SEED + 6, PAL_GOLD, core_xy=(0.5, 0.40))
+    img = nebula(BG_W, BG_H, SEED + 6, PAL_MAGENTA, core_xy=(0.5, 0.36), bright=1.05)
     add_stars(img, SEED + 16, 280)
     d = ImageDraw.Draw(img, "RGBA")
     d.polygon([(0, BG_H * 0.88), (BG_W * 0.5, BG_H * 0.83), (BG_W, BG_H * 0.88),
@@ -831,16 +991,18 @@ def shot6_bg():
 
 
 def shot6(t, bg, parts):
-    f = camera_frame(bg, 1.07, 1.17, 0, 8, t / SHOT_LEN)
-    cx, cy = W * 0.5, H * 0.44
+    f = camera_frame(bg, 1.06, 1.15, 0, 10, t / SHOT_LEN)
+    # portal dinaikkan di atas kepala karakter supaya spiralnya terlihat
+    # penuh sebagai payoff, bukan tertutup hood
+    cx, cy = W * 0.5, H * 0.29
     open_f = min(1.0, 0.25 + t / SHOT_LEN * 0.95)     # portal membuka
-    # cincin sigil konsentris
-    paste_sigil(f, cx, cy, 255, GOLD, angle=t * 20, alpha=240, rings=3)
-    paste_sigil(f, cx, cy, 185, CYAN, angle=-t * 30, alpha=220, rings=2)
-    paste_sigil(f, cx, cy, 120, PINK, angle=t * 42, alpha=200, rings=2)
+    # cincin sigil konsentris raksasa: klimaks rapalan
+    paste_sigil(f, cx, cy, 345, GOLD, angle=t * 20, alpha=245, rings=3)
+    paste_sigil(f, cx, cy, 252, CYAN, angle=-t * 30, alpha=225, rings=2)
+    paste_sigil(f, cx, cy, 165, PINK, angle=t * 42, alpha=210, rings=2)
     # portal spiral di tengah: diperbesar supaya payoff rapalan terasa
     d = ImageDraw.Draw(f, "RGBA")
-    pr = 125 * open_f
+    pr = 190 * open_f
     for arm_i in range(3):
         pts = []
         for k in range(40):
@@ -848,19 +1010,20 @@ def shot6(t, bg, parts):
             a = arm_i * 2.09 + s * 5.5 - t * 2.6
             rr = pr * s
             pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr))
-        d.line(pts, fill=CYAN + (150,), width=12)
-        d.line(pts, fill=(255, 240, 200, 240), width=5)
-    paste_glow(f, cx, cy, int(155 * open_f + 30), (255, 230, 170), alpha=int(100 + 95 * open_f))
-    paste_glow(f, cx, cy, int(70 * open_f + 16), (255, 255, 255), alpha=int(120 * open_f))
+        d.line(pts, fill=CYAN + (155,), width=18)
+        d.line(pts, fill=(255, 242, 205, 245), width=8)
+    paste_glow(f, cx, cy, int(235 * open_f + 45), (255, 232, 175), alpha=int(105 + 95 * open_f))
+    paste_glow(f, cx, cy, int(108 * open_f + 24), (255, 255, 255), alpha=int(125 * open_f))
     # pecahan chrome mengorbit
     for i in range(9):
         a = t * (0.7 + i * 0.06) + i * 0.7
-        rr = 215 + math.sin(t * 1.3 + i) * 22
+        rr = 325 + math.sin(t * 1.3 + i) * 33
         x, y = cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.92
-        s = 13 + (i % 3) * 5
+        s = 20 + (i % 3) * 8
         _poly(d, [(x, y - s), (x + s * 0.7, y), (x, y + s), (x - s * 0.7, y)],
               fill=CHROME_MID + (255,), outline=(255, 255, 255, 255), width=1)
-    draw_wanderer(f, W * 0.5, H * 0.96, 600, arm="up", phase=t / SHOT_LEN, staff_glow=1.4)
+    draw_wanderer(f, W * 0.5, H * 0.98, 1000, arm="up", phase=t / SHOT_LEN, staff_glow=1.5)
+    draw_companion(f, W * 0.15, H * 0.73, 130, phase=t / SHOT_LEN + 0.15)
     parts.draw(f, t)
     return f
 
@@ -881,20 +1044,20 @@ def shot7(t, bg, parts):
         for k in range(46):
             s = k / 46
             a = arm_i * 2.09 + s * 6.2 - t * 1.9
-            rr = 12 + s * 190
+            rr = 18 + s * 285
             pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 1.12))
-        d.line(pts, fill=(255, 120, 210, 120), width=16)
-        d.line(pts, fill=CYAN + (150,), width=9)
-        d.line(pts, fill=(255, 246, 220, 230), width=4)
-    paste_glow(f, cx, cy, 190, (255, 150, 225), alpha=90)
-    paste_glow(f, cx, cy, 110, CYAN, alpha=110)
+        d.line(pts, fill=(255, 120, 210, 125), width=24)
+        d.line(pts, fill=CYAN + (155,), width=14)
+        d.line(pts, fill=(255, 246, 220, 235), width=6)
+    paste_glow(f, cx, cy, 285, (255, 150, 225), alpha=95)
+    paste_glow(f, cx, cy, 165, CYAN, alpha=115)
     # terowongan cincin chrome mendekat dengan highlight gradasi:
     # badan chrome, garis putih tipis di sisi terang, bayangan biru di sisi gelap
     for i in range(9):
         s = ((i / 9) + t * 0.22) % 1.0
-        r = 30 + s * s * 620
+        r = 45 + s * s * 930
         a = int(255 * (1 - s * 0.5))
-        wd = max(3, int(4 + s * 18))
+        wd = max(4, int(6 + s * 27))
         col = CHROME_MID if i % 2 == 0 else (255, 190, 230)
         bbox = [cx - r, cy - r * 1.18, cx + r, cy + r * 1.18]
         d.ellipse(bbox, outline=col + (a,), width=wd)
@@ -903,100 +1066,119 @@ def shot7(t, bg, parts):
         d.arc(bbox, start=240, end=300, fill=(255, 255, 255, 255), width=2)
     # streak bintang radial: lebih rapat, terutama menumpuk di tepi frame
     rng = np.random.default_rng(SEED + 77)
-    for i in range(90):
+    for i in range(110):
         a = rng.random() * 6.28
         s = (rng.random() + t * 0.5) % 1.0
-        r1 = 40 + s * 560
-        r2 = r1 + 26 + s * 80
+        r1 = 60 + s * 840
+        r2 = r1 + 40 + s * 120
         x1, y1 = cx + math.cos(a) * r1, cy + math.sin(a) * r1 * 1.18
         x2, y2 = cx + math.cos(a) * r2, cy + math.sin(a) * r2 * 1.18
         edge_boost = 1.0 if (x2 < W * 0.18 or x2 > W * 0.82 or y2 < H * 0.14 or y2 > H * 0.86) else 0.55
         d.line([(x1, y1), (x2, y2)], fill=(255, 255, 255, int(215 * (1 - s * 0.7) * edge_boost)), width=2)
     paste_glow(f, cx, cy, 150, CYAN, alpha=80)
-    # pengembara meluncur miring, diperbesar dengan rim light kuat dari portal:
+    # pengembara meluncur miring pulang menembus terowongan, jauh lebih besar:
     # halo cyan-magenta di belakang tubuh + jejak cahaya tongkat
-    bob = math.sin(t * 2.0) * 12
-    paste_glow(f, W * 0.5, H * 0.56 + bob, 230, CYAN, alpha=95)
-    paste_glow(f, W * 0.44, H * 0.58 + bob, 170, (255, 130, 215), alpha=60)
-    d.line([(W * 0.60, H * 0.52 + bob), (W * 0.72, H * 0.72 + bob)], fill=CYAN + (150,), width=7)
-    d.line([(W * 0.60, H * 0.52 + bob), (W * 0.72, H * 0.72 + bob)], fill=(255, 255, 255, 190), width=3)
-    draw_wanderer(f, W * 0.5, H * 0.74 + bob, 540, arm="fly", phase=t / SHOT_LEN,
-                  tilt=-14, staff_glow=1.5)
+    bob = math.sin(t * 2.0) * 18
+    paste_glow(f, W * 0.5, H * 0.56 + bob, 345, CYAN, alpha=100)
+    paste_glow(f, W * 0.44, H * 0.58 + bob, 255, (255, 130, 215), alpha=65)
+    d.line([(W * 0.60, H * 0.52 + bob), (W * 0.72, H * 0.72 + bob)], fill=CYAN + (155,), width=10)
+    d.line([(W * 0.60, H * 0.52 + bob), (W * 0.72, H * 0.72 + bob)], fill=(255, 255, 255, 195), width=4)
+    draw_wanderer(f, W * 0.5, H * 0.80 + bob, 920, arm="fly", phase=t / SHOT_LEN,
+                  tilt=-14, staff_glow=1.6)
+    draw_companion(f, W * 0.25, H * 0.22 + bob, 130, phase=t / SHOT_LEN + 0.7)
     parts.draw(f, t)
     return f
 
 
-def title_text(img, t):
-    """Judul chrome 'ASTRAL AGE' + subjudul, muncul memudar masuk."""
-    a_in = min(1.0, max(0.0, (t - 0.8) / 1.2))
+def title_text(img, t, y_top=46, fade_start=0.25, sub=True):
+    """Judul chrome 'ASTRAL AGE' + subjudul.
+
+    Di v3 judul tampil sejak opening (y_top di atas frame) supaya still
+    pertama langsung terbaca sebagai seri, bukan baru muncul di akhir.
+    """
+    a_in = min(1.0, max(0.0, (t - fade_start) / 0.9))
     if a_in <= 0:
         return
-    lay = Image.new("RGBA", (W, 300), (0, 0, 0, 0))
+    lay_h = 460
+    lay = Image.new("RGBA", (W, lay_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
     text = "ASTRAL AGE"
     # ukur lebar dengan letterspacing manual, lalu kecilkan font bila
-    # judul melewati 90% lebar frame supaya tidak pernah terpotong tepi
-    spacing = 10
-    size = 92
-    while size > 40:
+    # judul melewati 92% lebar frame supaya tidak pernah terpotong tepi
+    spacing = 14
+    size = 150
+    while size > 60:
         fnt = font(FONT_SERIF, size)
         widths = [d.textlength(ch, font=fnt) for ch in text]
         total = sum(widths) + spacing * (len(text) - 1)
-        if total <= W * 0.90:
+        if total <= W * 0.92:
             break
-        size -= 6
+        size -= 8
     x = (W - total) / 2
+    # bayangan gelap di belakang huruf supaya judul terbaca di atas nebula terang
+    shadow = Image.new("RGBA", (W, lay_h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    xx = x
+    for ch, wd in zip(text, widths):
+        sd.text((xx + 5, 52), ch, font=fnt, fill=(16, 6, 48, 235))
+        xx += wd + spacing
+    shadow = shadow.filter(ImageFilter.GaussianBlur(5))
+    lay.alpha_composite(shadow)
     # mask teks -> isi gradien chrome
-    mask = Image.new("L", (W, 300), 0)
+    mask = Image.new("L", (W, lay_h), 0)
     md = ImageDraw.Draw(mask)
     xx = x
     for ch, wd in zip(text, widths):
-        md.text((xx, 30), ch, font=fnt, fill=255)
+        md.text((xx, 44), ch, font=fnt, fill=255)
         xx += wd + spacing
-    grad = vgrad(W, 300, [(0.0, (255, 255, 255)), (0.3, (170, 220, 255)),
-                          (0.52, (90, 140, 220)), (0.62, (240, 250, 255)),
-                          (0.8, (255, 210, 140)), (1.0, (200, 120, 60))])
+    grad = vgrad(W, lay_h, [(0.0, (255, 255, 255)), (0.28, (185, 230, 255)),
+                            (0.48, (96, 150, 235)), (0.58, (245, 252, 255)),
+                            (0.78, (255, 216, 150)), (1.0, (215, 140, 70))])
     lay.paste(grad.convert("RGBA"), (0, 0), mask)
     # garis bawah emas + subjudul
     d = ImageDraw.Draw(lay)
-    d.line([(W * 0.22, 168), (W * 0.78, 168)], fill=GOLD + (255,), width=3)
-    for sx in (W * 0.22, W * 0.78):
-        d.ellipse([sx - 5, 163, sx + 5, 173], fill=GOLD + (255,))
-    sub = font(FONT_SANS, 34)
-    stext = "t h e   s t a r - m a g i c   p i l o t"
-    sw = d.textlength(stext, font=sub)
-    d.text(((W - sw) / 2 + 2, 188), stext, font=sub, fill=(10, 6, 30, 255))
-    d.text(((W - sw) / 2, 186), stext, font=sub, fill=(230, 244, 255, 255))
-    glow = lay.filter(ImageFilter.GaussianBlur(6))
+    line_y = 44 + size + 34
+    d.line([(W * 0.20, line_y), (W * 0.80, line_y)], fill=GOLD + (255,), width=5)
+    for sx in (W * 0.20, W * 0.80):
+        d.ellipse([sx - 8, line_y - 8, sx + 8, line_y + 8], fill=GOLD + (255,))
+    if sub:
+        subf = font(FONT_SANS, 52)
+        stext = "t h e   s t a r - m a g i c   p i l o t"
+        sw = d.textlength(stext, font=subf)
+        d.text(((W - sw) / 2 + 3, line_y + 26), stext, font=subf, fill=(12, 6, 40, 255))
+        d.text(((W - sw) / 2, line_y + 22), stext, font=subf, fill=(238, 248, 255, 255))
+    glow = lay.filter(ImageFilter.GaussianBlur(8))
     out = Image.alpha_composite(glow, lay)
     out.putalpha(out.getchannel("A").point(lambda v: int(v * a_in)))
-    img.alpha_composite(out, (0, H - 330))
+    img.alpha_composite(out, (0, int(y_top)))
 
 
 def shot8_bg():
-    img = nebula(BG_W, BG_H, SEED + 8, PAL_GOLD, core_xy=(0.5, 0.34))
-    add_stars(img, SEED + 18, 340)
-    draw_planet(img, BG_W * 0.5, BG_H * 0.30, 170)
-    draw_monolith(img, BG_W * 0.10, BG_H * 0.52, 52, 200, tilt=5)
-    draw_monolith(img, BG_W * 0.90, BG_H * 0.50, 52, 200, tilt=-5)
+    img = nebula(BG_W, BG_H, SEED + 8, PAL_GOLD, core_xy=(0.5, 0.38), bright=1.12)
+    add_stars(img, SEED + 18, 420)
+    draw_planet(img, BG_W * 0.5, BG_H * 0.29, 250)
+    draw_monolith(img, BG_W * 0.10, BG_H * 0.54, 80, 300, tilt=5)
+    draw_monolith(img, BG_W * 0.90, BG_H * 0.52, 80, 300, tilt=-5)
     d = ImageDraw.Draw(img, "RGBA")
     d.polygon([(0, BG_H * 0.90), (BG_W * 0.5, BG_H * 0.86), (BG_W, BG_H * 0.90),
-               (BG_W, BG_H), (0, BG_H)], fill=(14, 8, 44, 255))
+               (BG_W, BG_H), (0, BG_H)], fill=(30, 16, 80, 255))
     d.line([(0, BG_H * 0.90), (BG_W * 0.5, BG_H * 0.86), (BG_W, BG_H * 0.90)],
-           fill=GOLD + (180,), width=3)
+           fill=GOLD + (210,), width=5)
     return img
 
 
 def shot8(t, bg, parts):
-    f = camera_frame(bg, 1.10, 1.18, 0, 6, t / SHOT_LEN)
-    # mandala sigil raksasa di belakang pengembara
-    paste_sigil(f, W * 0.5, H * 0.40, 270, GOLD, angle=t * 6, alpha=255, rings=3)
-    paste_sigil(f, W * 0.5, H * 0.40, 195, CYAN, angle=-t * 9, alpha=190, rings=2)
-    paste_glow(f, W * 0.5, H * 0.40, 290, GOLD, alpha=80)
-    paste_glow(f, W * 0.5, H * 0.40, 140, (255, 240, 200), alpha=50)
-    draw_wanderer(f, W * 0.5, H * 0.90, 590, arm="hold", phase=t / SHOT_LEN, staff_glow=1.5)
+    f = camera_frame(bg, 1.08, 1.16, 0, 8, t / SHOT_LEN)
+    # mandala sigil raksasa di belakang pengembara yang telah kembali
+    paste_sigil(f, W * 0.5, H * 0.48, 405, GOLD, angle=t * 6, alpha=255, rings=3)
+    paste_sigil(f, W * 0.5, H * 0.48, 295, CYAN, angle=-t * 9, alpha=195, rings=2)
+    paste_glow(f, W * 0.5, H * 0.48, 435, GOLD, alpha=88)
+    paste_glow(f, W * 0.5, H * 0.48, 210, (255, 242, 205), alpha=55)
+    draw_wanderer(f, W * 0.47, H * 0.985, 1160, arm="hold", phase=t / SHOT_LEN, staff_glow=1.6)
+    draw_companion(f, W * 0.25, H * 0.32, 145, phase=t / SHOT_LEN + 0.35)
     parts.draw(f, t)
-    title_text(f, t)
+    # closing title di atas frame, tidak lagi menimpa karakter seperti v2
+    title_text(f, t, y_top=34, fade_start=0.4)
     return f
 
 
@@ -1007,8 +1189,8 @@ SHOTS = [
 
 # vignette + grain halus (dihitung sekali)
 _yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
-_vig = np.clip(1.12 - np.sqrt(((_xx / W - 0.5) * 1.45) ** 2 +
-                              ((_yy / H - 0.5) * 1.2) ** 2), 0.55, 1.0).astype(np.float32)
+_vig = np.clip(1.18 - np.sqrt(((_xx / W - 0.5) * 1.45) ** 2 +
+                              ((_yy / H - 0.5) * 1.2) ** 2), 0.72, 1.0).astype(np.float32)
 _grain_rng = np.random.default_rng(SEED + 99)
 # grain diperhalus supaya still bersih dan sheet JPEG tetap ringan
 _grains = [(_grain_rng.normal(0, 1.5, (H, W)).astype(np.float32)) for _ in range(6)]
